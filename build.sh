@@ -14,8 +14,8 @@ cat > "$base/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>MouseHelper</string>
 <key>CFBundleName</key><string>鼠标助手</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.9.6</string>
-<key>CFBundleVersion</key><string>25</string>
+<key>CFBundleShortVersionString</key><string>0.9.8</string>
+<key>CFBundleVersion</key><string>27</string>
 <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string></array>
 </dict></plist>

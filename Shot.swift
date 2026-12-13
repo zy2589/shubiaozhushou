@@ -35,42 +35,13 @@ func capture() {
             panel.level = .floating; panel.hidesOnDeactivate = false
             panel.isReleasedWhenClosed = false; panel.hasShadow = true
             panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
-            let view = Sticker(frame:NSRect(origin:.zero,size:size))
-            view.image = img; view.imageScaling = .scaleProportionallyUpOrDown
-            view.full = size; panel.contentView = view
+            let view = Sticker(frame:NSRect(origin:.zero,size:size), image:img)
+            panel.contentView = view
             panel.setFrameOrigin(NSPoint(x:r.midX-size.width/2,y:r.midY-size.height/2))
             shots.append(panel); panel.orderFrontRegardless()
+            view.showTools()
+
         }
     }
     do { try process.run() } catch { showFailure("无法启动截图，请检查系统设置中的屏幕录制权限。") }
-}
-class Sticker:NSImageView {
-    var full = NSSize.zero
-    var small = false
-    var anchor = NSPoint.zero
-    var initial = NSPoint.zero
-    override func acceptsFirstMouse(for event:NSEvent?) -> Bool { true }
-    override func mouseDown(with event:NSEvent) {
-        guard let w = window else { return }
-        if event.clickCount == 2 {
-            small.toggle()
-            let ratio = small ? min(0.45,200/max(full.width,full.height)) : 1
-            let frame = w.frame
-            var rect = NSRect(x:frame.minX,y:frame.maxY-full.height*ratio,width:full.width*ratio,height:full.height*ratio)
-            if let r = w.screen?.visibleFrame {
-                rect.origin.x = max(r.minX,min(rect.minX,r.maxX-rect.width))
-                rect.origin.y = max(r.minY,min(rect.minY,r.maxY-rect.height))
-            }
-            w.setFrame(rect,display:true)
-        }
-        anchor = NSEvent.mouseLocation; initial = w.frame.origin
-    }
-    override func mouseDragged(with event:NSEvent) {
-        let p = NSEvent.mouseLocation
-        window?.setFrameOrigin(NSPoint(x:initial.x+p.x-anchor.x,y:initial.y+p.y-anchor.y))
-    }
-    override func rightMouseDown(with event:NSEvent) {
-        guard let w = window else { return }
-        w.close(); shots.removeAll{$0 === w}
-    }
 }
