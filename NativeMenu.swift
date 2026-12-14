@@ -19,7 +19,7 @@ struct NativeCommand {
 }
 let nativeCommands:[Int:NativeCommand] = {
     let edit = ["编辑","編輯","Edit","编辑(E)"], file = ["文件","檔案","File"]
-    let go = ["前往","Go","历史记录","歷史記錄","History","导航","Navigate"]
+    let go = ["前往","前往(G)","Go","历史记录","歷史記錄","历史","History","导航","Navigate","显示","顯示","顯示方式","View","查看"]
     let tab = ["标签页","標籤頁","Tab","窗口","Window"]
     let view = ["显示","顯示方式","View","查看"]
     return [
@@ -40,8 +40,8 @@ let nativeCommands:[Int:NativeCommand] = {
         45:.init(edit,["重做","Redo"],"redo:"),
         46:.init(edit,["查找…","查找...","Find…","Find..."],nil,"F"),
         47:.init(file,["保存","储存","儲存","Save"]),
-        11:.init(go,["后退","返回","上一页","Back"]),
-        12:.init(go,["前进","前進","下一页","Forward"]),
+        11:.init(go,["后退","後退","返回","上一页","上一頁","Back","Go Back"]),
+        12:.init(go,["前进","前進","下一页","下一頁","Forward","Go Forward"]),
         13:.init(file,["新建标签页","新建标签","打开新的标签页","New Tab"]),
         14:.init(tab,["选择下一个标签页","显示下一个标签页","Select Next Tab","Show Next Tab"]),
         15:.init(tab,["选择上一个标签页","显示上一个标签页","Select Previous Tab","Show Previous Tab"]),
@@ -83,6 +83,7 @@ func pressMenu(_ app:AXUIElement,_ mode:Int,pid:pid_t,customKey:UInt16? = nil,fl
     let cmd = nativeCommands[mode]
     guard let bar = element(app,"AXMenuBar"),
           let items = attr(bar,"AXChildren") as? [AXUIElement] else { return .unavailable }
+    var disabledNavigation = false
     var deadline = ProcessInfo.processInfo.systemUptime + 0.35
     let appName = NSRunningApplication(processIdentifier:pid)?.localizedName ?? ""
     func locate(_ list:[AXUIElement],depth:Int)->AXUIElement? {
@@ -96,6 +97,15 @@ func pressMenu(_ app:AXUIElement,_ mode:Int,pid:pid_t,customKey:UInt16? = nil,fl
                 let character = cmd.letter == nil ? nil : attr(child,"AXMenuItemCmdChar") as? String
                 let mods = character == nil ? nil : attr(child,"AXMenuItemCmdModifiers") as? Int
                 match = cmd.matches(title:title,id:id,character:character,modifiers:mods)
+                if mode == 11 || mode == 12 {
+                    // Match the native navigation shortcut as well as translated
+                    // titles. Finder and browsers can expose different menu names.
+                    let expected = mode == 11 ? 33 : 30
+                    let nativeKey = attr(child,"AXMenuItemCmdVirtualKey") as? Int
+                    let nativeMods = attr(child,"AXMenuItemCmdModifiers") as? Int
+                    match = match || (nativeKey == expected && nativeMods == 0)
+                    if match && attr(child,"AXEnabled") as? Bool == false { disabledNavigation = true }
+                }
                 if mode == 7 { match = character?.uppercased() == "W" && mods == 0 }
                 if mode == 34 { match = id == "terminate:" || ["退出"+appName,"退出 "+appName,"Quit "+appName].contains(title) || (character?.uppercased() == "Q" && mods == 0) }
                 if mode == 31 { match = id == "hide:" || ["隐藏"+appName,"隐藏 "+appName,"Hide "+appName].contains(title) }
@@ -124,8 +134,9 @@ func pressMenu(_ app:AXUIElement,_ mode:Int,pid:pid_t,customKey:UInt16? = nil,fl
         }
         var candidate = currentItem()
         // Chrome builds some commands only when the native Edit menu opens.
-        if candidate == nil && [8,9,10].contains(mode) &&
-            NSRunningApplication(processIdentifier:pid)?.bundleIdentifier == "com.google.Chrome" {
+        let navigation = mode == 11 || mode == 12
+        if candidate == nil && !disabledNavigation && (navigation || ([8,9,10].contains(mode) &&
+            NSRunningApplication(processIdentifier:pid)?.bundleIdentifier == "com.google.Chrome")) {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return .cancelled }
             let status = AXUIElementPerformAction(item,kAXPressAction as CFString)
             if status == .success || status == .cannotComplete {
@@ -137,6 +148,7 @@ func pressMenu(_ app:AXUIElement,_ mode:Int,pid:pid_t,customKey:UInt16? = nil,fl
                 }
             }
         }
+        if disabledNavigation { return .cancelled }
         guard let candidate else { continue }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return .cancelled }
         switch AXUIElementPerformAction(candidate,kAXPressAction as CFString) {
@@ -146,5 +158,5 @@ func pressMenu(_ app:AXUIElement,_ mode:Int,pid:pid_t,customKey:UInt16? = nil,fl
         default: return .cancelled
         }
     }
-    return .unavailable
+    return disabledNavigation ? .cancelled : .unavailable
 }
